@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: fun-world
+    runtime: node
+    plan: 0.5c-512mb
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+    disk:
+      name: fun-world-sqlite
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1

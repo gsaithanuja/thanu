@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ff75a0"><title>Choose Your Adventure | Anime Animal Adventure</title><link rel="stylesheet" href="../style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ff75a0"><title>Choose Your Adventure | Anime Animal Adventure</title><link rel="stylesheet" href="../style.css"><link rel="manifest" href="/manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="/assets/icons/fun-world-192.png">
+  <script src="/pwa.js" defer></script></head>
 <body class="library-page">
   <header class="library-header"><a class="back-home" href="index.html">← Home</a><a class="account-entry library-account" href="account.html">👤 Student login</a><div class="hero-sparkle" aria-hidden="true">🌟 🐾 🌟</div><p class="eyebrow">Choose your next adventure</p><h1>Pick a game, superstar!</h1><p class="hero-copy">Which colorful world shall we explore today?</p><div class="library-stars">⭐ Your stars: <strong id="library-stars">0</strong></div></header>
   <main class="library-main">
@@ -17,5 +22,5 @@
     <p class="library-note">Every game has 10 levels filled with everyday situations. Earn stars as you learn! ⭐</p>
   </main>
   <footer><p>🐾 Your animal friends are cheering you on! 🐾</p></footer>
-  <script>try { const email=localStorage.getItem('funWorldCurrentUser'); document.getElementById('library-stars').textContent = localStorage.getItem(email ? `funWorldStars:${email}` : 'funWorldStars') || '0'; const link=document.querySelector('.library-account'); if(email){link.href='dashboard.html';link.textContent='👤 My dashboard';} } catch {}</script>
+  <script>try { const email=localStorage.getItem('funWorldCurrentUser'); if(!localStorage.getItem('funWorldApiToken')){location.href='account.html';} document.getElementById('library-stars').textContent = localStorage.getItem(email ? `funWorldStars:${email}` : 'funWorldStars') || '0'; const link=document.querySelector('.library-account'); if(email){link.href='dashboard.html';link.textContent='👤 My dashboard';} } catch {}</script>
 </body></html>

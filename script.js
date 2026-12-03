@@ -368,11 +368,37 @@ let coins = 0;
 let basket = [];
 let level = 0;
 let levelQuestions = [];
-let pictureMode = false;
+let transitionTimer = null;
+let completedScreenKey = "";
 const levelStarsKey = "funWorldLevelStars";
 const unlockedLevelsKey = "funWorldUnlockedLevels";
 const currentLevelsKey = "funWorldCurrentLevels";
+const answeredQuestionsKey = "funWorldAnsweredQuestions";
+const completedLevelsKey = "funWorldCompletedLevels";
+const lastCompletedLevelsKey = "funWorldLastCompletedLevels";
+const questionAttempts = {};
+let voiceMode = false;
+let selectedAnswerMode = null;
+let activeRecognition = null;
+let questionVoiceToken = 0;
+let questionRepeatCount = 0;
+const questionAnswerRecords = {};
+const questionAnswerHistory = {};
+function answerModeStorageKey(){return scopedKey("funWorldAnswerMode");}
 let speechToken = 0;
+
+function savedAnswers() { try { return JSON.parse(localStorage.getItem(scopedKey(answeredQuestionsKey)) || "{}"); } catch { return {}; } }
+function activityAnswers(key, levelNumber) { const data=savedAnswers(); return data[`${key}:${levelNumber}`] || {}; }
+function answerRecordKey(activity,levelNumber,questionIndex){return `${activity}:${levelNumber}:${questionIndex}`;}
+function persistQuestionAnswer(correct, answerText) {
+  const data=savedAnswers(), key=`${current}:${level}`, answers=data[key]||{};
+  if(correct) answers[index]=true;
+  data[key]=answers;
+  try { localStorage.setItem(scopedKey(answeredQuestionsKey),JSON.stringify(data)); } catch {}
+  const record={activity:current,level,questionIndex:index,correct,attempts:(questionAnswerRecords[answerRecordKey(current,level,index)]?.attempts||0)+1,answerText:answerText||"",pointsEarned:correct?1:0};
+  const recordKey=answerRecordKey(current,level,index);questionAnswerRecords[recordKey]=record;(questionAnswerHistory[recordKey]||=[]).push(record);
+  if(window.FunWorldAPI) window.FunWorldAPI.queueProgressSave(record);
+}
 
 function starCount() { try { return Number(localStorage.getItem(scopedKey(starsKey))) || 0; } catch { return 0; } }
 function updateStars() { $("stars").textContent = starCount(); }
@@ -411,20 +437,26 @@ function questionsForLevel(key, levelNumber) {
 function paintLevelProgress() {
   const data = getLevelStars();
   const highestUnlocked = getUnlockedLevel(current);
+  const completed=(()=>{try{return JSON.parse(localStorage.getItem(scopedKey(completedLevelsKey))||"{}")[current]||[];}catch{return [];}})();
   const picker = $("level-picker"); picker.replaceChildren();
   levelNames.forEach((name, i) => {
     const button = document.createElement("button");
     button.type = "button"; button.className = `level-button${level === i ? " active" : ""}`;
+    button.dataset.level = String(i);
     button.textContent = `${levelEmojis[i]} ${name} · ⭐ ${data[`${current}:${i}`] || 0}`;
+    if(completed.includes(i))button.textContent+= " · ✓ Completed";
     button.disabled = i > highestUnlocked;
     if (button.disabled) button.textContent = `🔒 ${name}`;
     button.setAttribute("aria-pressed", String(level === i));
     button.addEventListener("click", () => {
       if (i > getUnlockedLevel(current)) return;
+      clearTimeout(transitionTimer); transitionTimer = null; completedScreenKey = "";
       level = i; score = 0; index = 0; levelQuestions = questionsForLevel(current, level);
-      saveCurrentLevel(current, level);
+      const isCompleted=levelQuestions.every((_,questionIndex)=>activityAnswers(current,level)[questionIndex]);
+      if(!isCompleted)saveCurrentLevel(current, level);
       paintLevelProgress();
-      showQuestion();
+      if(isCompleted){score=levelQuestions.length;const completedMap=(()=>{try{return JSON.parse(localStorage.getItem(scopedKey(completedLevelsKey))||"{}");}catch{return {};}})();if((completedMap[current]||[]).includes(level))showCompletedLevelReview();else finishActivity();}
+      else showQuestion();
     });
     picker.append(button);
   });
@@ -452,6 +484,8 @@ function stopSpeech() {
   speechToken++;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
+function stopVoiceRecognition(){if(activeRecognition){try{activeRecognition.abort();}catch{}activeRecognition=null;}}
+function setVoiceStatus(text){const node=$("voice-status");if(node)node.textContent=text;}
 const voiceProfiles = [
   { id: "female-1", label: "THANUJA", gender: "female", pitch: 1.16, rate: 0.78, match: /female|woman|samantha|karen|victoria|zira|aria|jenny|susan|moira|tessa|ava|sonia|hazel|heera/i },
   { id: "female-2", label: "ASHA", gender: "female", pitch: 1.04, rate: 0.82, match: /female|woman|samantha|karen|victoria|zira|aria|jenny|susan|moira|tessa|ava|sonia|hazel|heera/i },
@@ -493,15 +527,18 @@ function populateVoicePicker(select) {
   });
   select.value = selected;
 }
-function speak(text, rateOverride = null) {
+function speak(text, rateOverride = null, onEnd = null) {
   stopSpeech();
-  if (!("speechSynthesis" in window)) { $("feedback").textContent = "Voice is not available on this device. You can ask a grown-up to read it."; return; }
+  if (!("speechSynthesis" in window)) { if(onEnd)onEnd(); else $("feedback").textContent = "Voice is not available on this device. You can ask a grown-up to read it."; return; }
   const thisSpeech = speechToken;
   const utterance = new SpeechSynthesisUtterance(text);
   const profile = selectedVoiceProfile();
+  let endCalled=false;const finishSpeaking=()=>{if(endCalled)return;endCalled=true;if(onEnd)onEnd();};
   utterance.rate = rateOverride || profile.rate;
   utterance.pitch = profile.pitch;
   utterance.volume = 0.88;
+  if(onEnd) utterance.onend=finishSpeaking;
+  if(onEnd) utterance.onerror=finishSpeaking;
   let started = false;
   const chooseVoice = () => {
     if (started || thisSpeech !== speechToken) return;
@@ -520,6 +557,7 @@ function speak(text, rateOverride = null) {
   }
 }
 function openActivity(key, selectedLevel) {
+  clearTimeout(transitionTimer); transitionTimer=null; completedScreenKey="";
   const requestedLevel = Number.isInteger(selectedLevel) ? selectedLevel : getSavedLevel(key);
   current = key; index = 0; score = 0; level = Math.max(0, Math.min(requestedLevel, getUnlockedLevel(key))); answered = false;
   saveCurrentLevel(key, level);
@@ -527,9 +565,14 @@ function openActivity(key, selectedLevel) {
   $("activity-label").textContent = activities[key].name;
   $("shopping").hidden = true;
   levelQuestions = questionsForLevel(key, level);
+  const done=activityAnswers(key,level);
+  index=levelQuestions.findIndex((_,questionIndex)=>!done[questionIndex]);
+  if(index<0) index=levelQuestions.length;
+  score=Object.values(done).filter(Boolean).length;
   paintLevelProgress();
   $("activity").scrollIntoView({ behavior: "smooth", block: "start" });
-  showQuestion();
+  if(levelQuestions.every((_,questionIndex)=>done[questionIndex])){score=levelQuestions.length;const completedMap=(()=>{try{return JSON.parse(localStorage.getItem(scopedKey(completedLevelsKey))||"{}");}catch{return {};}})();if((completedMap[current]||[]).includes(level))showCompletedLevelReview();else finishActivity();}
+  else showQuestion();
 }
 function shuffledOptions(options) {
   const shuffled = [...options];
@@ -654,23 +697,52 @@ function playSuccessSound() {
     window.setTimeout(() => context.close(), 500);
   } catch { /* Visual feedback still works when audio is unavailable. */ }
 }
+function showCompletedLevelReview(){
+  stopVoiceRecognition();stopSpeech();clearTimeout(transitionTimer);transitionTimer=null;answered=true;
+  const controls=document.querySelector(".activity-controls");if(controls)controls.hidden=true;
+  $("question").hidden=false;$("question").textContent=levelNames[level]+" review";
+  $("hint").textContent="You finished this level. Here are your answers.";
+  $("feedback").textContent=`You earned ${getLevelStars()[`${current}:${level}`]||0} stars in this level.`;
+  $("count").textContent=`${levelQuestions.length} questions completed`;
+  const list=document.createElement("div");list.className="review-list";
+  levelQuestions.forEach((item,questionIndex)=>{
+    const key=answerRecordKey(current,level,questionIndex);const record=questionAnswerRecords[key]||{};const history=questionAnswerHistory[key]||[];
+    const card=document.createElement("article");card.className="review-card";
+    const title=document.createElement("h3");title.textContent=`Question ${questionIndex+1}: ${item.q}`;
+    const answer=document.createElement("p");answer.textContent=`Your answer: ${record.answerText||item.a}`;
+    const points=record.pointsEarned??1;const attempts=record.attempts||1;
+    const result=document.createElement("p");result.className="review-correct";result.textContent=`✅ Correct · ${points} point${points===1?"":"s"} · ${attempts} attempt${attempts===1?"":"s"}`;
+    card.append(title,answer,result);
+    history.forEach((submission,attemptIndex)=>{const attempt=document.createElement("p");attempt.className=submission.correct?"review-correct":"review-try";attempt.textContent=`Try ${submission.attemptNumber||attemptIndex+1}: ${submission.answerText||"No answer recorded"} · ${submission.correct?"Correct":"Try again"}`;card.append(attempt);});
+    list.append(card);
+  });
+  $("options").replaceChildren(list);$("options").hidden=false;
+  $("visual").hidden=true;
+}
 function showQuestion() {
+  stopVoiceRecognition();
   stopSpeech();
+  const controls=document.querySelector(".activity-controls");if(controls)controls.hidden=false;
+  const voiceToken=++questionVoiceToken;
+  questionRepeatCount=0;
   const questions = levelQuestions;
+  while(index<questions.length && activityAnswers(current,level)[index]) index++;
+  if(index>=questions.length) { finishActivity(); return; }
   const item = questions[index];
   answered = false;
-  $("picture-mode-toggle").hidden = false;
+  $("visual").hidden=false;
+  document.querySelectorAll(".level-picker button").forEach(button => { button.disabled = Number(button.dataset.level) > getUnlockedLevel(current); });
   $("question").textContent = item.q;
-  $("question").hidden = pictureMode;
+  $("question").hidden = false;
   $("visual").classList.remove("completion-celebration");
   $("visual").textContent = item.v;
   $("visual").setAttribute("aria-label", item.q);
-  $("visual").setAttribute("role", pictureMode ? "img" : "presentation");
-  $("visual").setAttribute("aria-hidden", String(!pictureMode));
-  $("hint").textContent = pictureMode ? "Look at the pictures and choose." : "Choose a picture.";
+  $("visual").setAttribute("role", "presentation");
+  $("visual").setAttribute("aria-hidden", "true");
+  $("hint").textContent = selectedAnswerMode === "voice" ? "Listen, say your answer, or tap an answer." : "Choose a picture or answer.";
   $("feedback").textContent = "";
+  setVoiceStatus("");
   $("count").textContent = `${levelNames[level]} · Question ${index + 1} of ${questions.length}`;
-  $("next").hidden = true;
   const options = $("options"); options.replaceChildren();
   shuffledOptions(item.options).forEach(option => {
     const button = document.createElement("button");
@@ -689,70 +761,66 @@ function showQuestion() {
     const label = document.createElement("span"); label.className = "answer-label"; label.textContent = option;
     button.append(picture, label);
     button.dataset.correct = String(option === item.a);
-    button.addEventListener("click", () => answerQuestion(button.dataset.correct === "true", button));
+    button.addEventListener("click", () => {
+      if(voiceMode)stopVoiceRecognition();
+      const correct=button.dataset.correct==="true";
+      answerQuestion(correct,button,label.textContent);
+      if(voiceMode&&!correct)readQuestionAndListen(voiceToken,true);
+    });
     options.append(button);
   });
+  options.hidden=false;
+  if(voiceMode&&!(window.SpeechRecognition||window.webkitSpeechRecognition))setVoiceStatus("Voice answering is not available here. Tap an answer instead.");
+  if(voiceMode) window.setTimeout(()=>readQuestionAndListen(voiceToken,false),150);
 }
-function answerQuestion(isCorrect, selectedButton) {
+function answerQuestion(isCorrect, selectedButton, submittedAnswer="") {
   if (answered) return;
   if (!isCorrect) {
-    selectedButton.classList.remove("try-again");
-    void selectedButton.offsetWidth;
-    selectedButton.classList.add("try-again");
-    $("feedback").textContent = "Try again! You can do it!";
+    const attemptKey=`${current}:${level}:${index}`;questionAttempts[attemptKey]=(questionAttempts[attemptKey]||0)+1;
+    const failedRecord={activity:current,level,questionIndex:index,correct:false,attempts:(questionAnswerRecords[answerRecordKey(current,level,index)]?.attempts||0)+1,answerText:submittedAnswer,pointsEarned:0};
+    const key=answerRecordKey(current,level,index);questionAnswerRecords[key]=failedRecord;(questionAnswerHistory[key]||=[]).push(failedRecord);
+    if(window.FunWorldAPI) window.FunWorldAPI.queueProgressSave(failedRecord);
+    if(selectedButton){selectedButton.classList.remove("try-again");void selectedButton.offsetWidth;selectedButton.classList.add("try-again");}
+    $("feedback").textContent = "Oops! Try again! You can do it!";
     return;
   }
   answered = true;
+  stopVoiceRecognition();
+  persistQuestionAnswer(true,submittedAnswer);
   $("activity").classList.remove("correct-celebration");
   void $("activity").offsetWidth;
   $("activity").classList.add("correct-celebration");
   [...$("options").querySelectorAll("button")].forEach(button => { button.disabled = true; if (button.dataset.correct === "true") button.classList.add("correct-option"); });
-  score++; earnStar(); earnLevelStar(); $("feedback").textContent = "Great job! ⭐";
+  score++; earnStar(); earnLevelStar(); $("feedback").textContent = "Correct! Well done!";
   playSuccessSound();
   const item = levelQuestions[index];
-  $("next").textContent = index === levelQuestions.length - 1 ? (level < levelNames.length - 1 ? "Finish level →" : "See my stars 🎉") : "Next →";
-  $("next").hidden = false;
-  if (current === "animal" && item.sound) speak(`${item.a} says ${item.sound}.`);
+  if (current === "animal" && item.sound) speak(`${item.a} says ${item.sound}.`);  document.querySelectorAll(".level-picker button").forEach(button => { button.disabled = true; });
+  const answeredActivity=current, answeredLevel=level, answeredIndex=index;
+  clearTimeout(transitionTimer);
+  transitionTimer=window.setTimeout(()=>{if(current!==answeredActivity||level!==answeredLevel||index!==answeredIndex)return;index++;if(index<levelQuestions.length)showQuestion();else finishActivity();},1000);
 }
 function finishActivity() {
+  stopVoiceRecognition();
+  const screenKey=current+":"+level;
+  if(completedScreenKey===screenKey)return;
+  completedScreenKey=screenKey;
+  const progressData=(()=>{try{return JSON.parse(localStorage.getItem(scopedKey("funWorldCompletedLevels"))||"{}");}catch{return {};}})();
+  const completed=progressData[current]||[];if(!completed.includes(level))completed.push(level);progressData[current]=completed;
+  try{localStorage.setItem(scopedKey("funWorldCompletedLevels"),JSON.stringify(progressData));}catch{}
+  const last=(()=>{try{return JSON.parse(localStorage.getItem(scopedKey(lastCompletedLevelsKey))||"{}");}catch{return {};}})();last[current]=level;
+  try{localStorage.setItem(scopedKey(lastCompletedLevelsKey),JSON.stringify(last));}catch{}
   stopSpeech();
-  if (level < levelNames.length - 1) unlockNextLevel(current, level);
+  if(level<levelNames.length-1)unlockNextLevel(current,level);
   paintLevelProgress();
-  $("question").textContent = "Amazing work!";
-  $("question").hidden = false;
-  $("picture-mode-toggle").hidden = true;
-  const celebration = $("visual");
-  celebration.classList.add("completion-celebration");
-  celebration.replaceChildren();
-  ["⭐", "🏆", "🎉", "🎊", "🌟"].forEach((emoji, i) => {
-    const icon = document.createElement("span");
-    icon.className = "celebration-icon";
-    icon.textContent = emoji;
-    icon.style.setProperty("--celebration-index", i);
-    celebration.append(icon);
-  });
-  $("hint").textContent = "You finished this adventure. Every try helps you learn!";
-  $("count").textContent = `${levelNames[level]} complete`;
-  $("feedback").textContent = `You got ${score} out of ${levelQuestions.length}. Your stars are saved for this level!`;
-  $("options").replaceChildren();
-  const replay = document.createElement("button"); replay.type = "button"; replay.className = "action-button"; replay.textContent = "Play again"; replay.addEventListener("click", () => openActivity(current, level));
-  $("options").append(replay);
-  if (level < levelNames.length - 1) {
-    const nextLevel = document.createElement("button"); nextLevel.type = "button"; nextLevel.className = "action-button"; nextLevel.textContent = `Try ${levelNames[level + 1]} →`;
-    nextLevel.addEventListener("click", () => { level++; index = 0; score = 0; levelQuestions = questionsForLevel(current, level); saveCurrentLevel(current, level); paintLevelProgress(); showQuestion(); });
-    $("options").append(nextLevel);
-  }
-  if (current === "fruit" && level === 4) {
-    const shop = document.createElement("button"); shop.type = "button"; shop.className = "action-button"; shop.textContent = "Visit Fruit Shop 🛒"; shop.addEventListener("click", openShop); $("options").append(shop);
-  }
-  $("next").hidden = true;
+  $("question").textContent="Amazing work!";$("question").hidden=false;$("visual").hidden=false;
+  const celebration=$("visual");celebration.classList.add("completion-celebration");celebration.replaceChildren();
+  ["⭐","🏆","🎉","🎊","🌟"].forEach((emoji,i)=>{const icon=document.createElement("span");icon.className="celebration-icon";icon.textContent=emoji;icon.style.setProperty("--celebration-index",i);celebration.append(icon);});
+  $("hint").textContent="Amazing! You completed this level!";$("count").textContent=levelNames[level]+" complete";
+  $("feedback").textContent="You got "+score+" out of "+levelQuestions.length+". Your stars are saved for this level!";
+  $("options").replaceChildren();$("options").hidden=false;
+  if(current==="fruit"&&level===4){const shop=document.createElement("button");shop.type="button";shop.className="action-button";shop.textContent="Visit Fruit Shop 🛒";shop.addEventListener("click",openShop);$("options").append(shop);}
+  if(level<levelNames.length-1){const finishedActivity=current,finishedLevel=level;transitionTimer=window.setTimeout(()=>{if(current!==finishedActivity||level!==finishedLevel)return;level++;index=0;score=0;answered=false;completedScreenKey="";levelQuestions=questionsForLevel(current,level);saveCurrentLevel(current,level);paintLevelProgress();showQuestion();},2500);}
 }
-function nextQuestion() {
-  index++;
-  if (index < levelQuestions.length) showQuestion();
-  else finishActivity();
-}
-
 const products = [
   { name: "Apple", emoji: "🍎", price: 2 }, { name: "Banana", emoji: "🍌", price: 1 },
   { name: "Orange", emoji: "🍊", price: 3 }, { name: "Strawberry", emoji: "🍓", price: 2 },
@@ -795,33 +863,99 @@ function buyFruit() {
   $("shop-feedback").textContent = "🎉 You bought the fruit! Three bonus stars for you!";
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  if (!document.body.dataset.gamePage) return;
-  const pictureToggle = document.createElement("button");
-  pictureToggle.id = "picture-mode-toggle";
-  pictureToggle.type = "button";
-  pictureToggle.className = "action-button picture-mode-toggle";
-  pictureToggle.setAttribute("aria-pressed", "false");
-  pictureToggle.textContent = "🖼️ Picture mode: Off";
-  pictureToggle.addEventListener("click", () => {
-    pictureMode = !pictureMode;
-    document.body.classList.toggle("picture-mode", pictureMode);
-    pictureToggle.setAttribute("aria-pressed", String(pictureMode));
-    pictureToggle.textContent = `🖼️ Picture mode: ${pictureMode ? "On" : "Off"}`;
-    if (current && index < levelQuestions.length) {
-      $("question").hidden = pictureMode;
-      $("visual").setAttribute("role", pictureMode ? "img" : "presentation");
-      $("visual").setAttribute("aria-hidden", String(!pictureMode));
-      $("hint").textContent = pictureMode ? "Look at the pictures and choose." : "Choose a picture.";
+function readQuestionAndListen(token, repeated=false){
+  if(!voiceMode||token!==questionVoiceToken||answered)return;
+  stopVoiceRecognition();
+  if(repeated&&questionRepeatCount>=2){setVoiceStatus("I am listening. Say one of the answers when you are ready.");startVoiceAnswer(token);return;}
+  const item=levelQuestions[index];if(!item)return;
+  if(repeated)questionRepeatCount++;
+  setVoiceStatus("Listen to the question, then say your answer.");
+  if(!("speechSynthesis" in window)){startVoiceAnswer(token);return;}
+  speak(item.q,null,()=>{if(token===questionVoiceToken&&!answered)startVoiceAnswer(token);});
+}
+function retryVoiceQuestion(token,message="I did not hear an answer clearly."){
+  if(token!==questionVoiceToken||answered)return;
+  setVoiceStatus(message);
+  if(questionRepeatCount<2){questionRepeatCount++;const item=levelQuestions[index];speak(item.q,null,()=>{if(token===questionVoiceToken&&!answered)startVoiceAnswer(token);});}
+  else window.setTimeout(()=>{if(token===questionVoiceToken&&!answered){setVoiceStatus("I am listening. Say one of the answers when you are ready.");startVoiceAnswer(token);}},400);
+}
+function startVoiceAnswer(token=questionVoiceToken){
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition){setVoiceStatus("Voice answering is not available on this device. You can tap an answer instead.");const options=$("options");if(options)options.hidden=false;return;}
+  if(!voiceMode||!current||answered||token!==questionVoiceToken)return;
+  const item=levelQuestions[index];if(!item)return;
+  const recognition=new Recognition();activeRecognition=recognition;let handled=false;
+  recognition.lang="en-US";recognition.interimResults=false;recognition.maxAlternatives=4;
+  setVoiceStatus("I am listening. Say one of the answers.");
+  recognition.onresult=event=>{
+    if(token!==questionVoiceToken||answered){handled=true;return;}
+    handled=true;activeRecognition=null;
+    const transcripts=[...event.results[0]].map(result=>result.transcript);
+    const normalize=value=>value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+    const numberMap={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+    const canonical=value=>{const clean=normalize(value);if(/^\d+$/.test(clean))return String(Number(clean));const words=clean.split(" ");if(words.length&&words.every(word=>numberMap[word]!==undefined))return String(words.reduce((sum,word)=>sum+numberMap[word],0));return clean;};
+    let match=null;
+    for(const transcript of transcripts){const spoken=canonical(transcript);match=item.options.find(option=>{const candidate=canonical(option);return spoken===candidate||spoken===`the ${candidate}`||spoken===`${candidate} please`||spoken===`it is ${candidate}`;});if(match)break;}
+    if(!match){retryVoiceQuestion(token,"I did not hear one of those answers. I will say the question again.");return;}
+    const option=[...$("options").querySelectorAll("button")].find(button=>normalize(button.textContent)===normalize(match));
+    answerQuestion(match===item.a,option,transcripts[0]||match);
+    if(match===item.a){setVoiceStatus("Excellent! Well done!");speak("Excellent!");}
+    else{
+      setVoiceStatus("Try again! I will repeat the question.");
+      const repeat=questionRepeatCount<2;
+      if(repeat){questionRepeatCount++;speak("Try again. "+item.q,null,()=>{if(token===questionVoiceToken&&!answered)startVoiceAnswer(token);});}
+      else speak("Try again. I am listening.",null,()=>{if(token===questionVoiceToken&&!answered)startVoiceAnswer(token);});
     }
-  });
-  $("question").before(pictureToggle);
-  const feelingsNote = document.createElement("p");
-  feelingsNote.className = "teaching-note";
-  feelingsNote.textContent = "Feelings can be different for different people. Use pictures and everyday situations, and remember that no emotion is wrong.";
-  feelingsNote.hidden = document.body.dataset.gamePage !== "feelings";
-  $("hint").after(feelingsNote);
-  if (document.body.dataset.gamePage === "animal") {
+  };
+  recognition.onerror=event=>{
+    if(event.error==="aborted"){handled=true;if(activeRecognition===recognition)activeRecognition=null;return;}
+    if(handled||token!==questionVoiceToken)return;handled=true;if(activeRecognition===recognition)activeRecognition=null;
+    if(event.error==="not-allowed"||event.error==="service-not-allowed"){
+      setVoiceStatus("Microphone access is off. You can allow it in browser settings, or tap an answer instead.");$("options").hidden=false;return;
+    }
+    if(event.error==="no-speech")retryVoiceQuestion(token,"I did not hear you. I will repeat the question.");
+    else {setVoiceStatus("I could not use the microphone. You can tap an answer instead.");$("options").hidden=false;}
+  };
+  recognition.onend=()=>{if(handled||token!==questionVoiceToken||answered)return;handled=true;if(activeRecognition===recognition)activeRecognition=null;retryVoiceQuestion(token);};
+  try{recognition.start();}catch{activeRecognition=null;setVoiceStatus("Please allow microphone access, or tap an answer instead.");$("options").hidden=false;}
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!document.body.dataset.gamePage) return;
+  if(!localStorage.getItem("funWorldApiToken")){location.href="account.html";return;}
+  let remote={};
+  try {
+    remote=await window.FunWorldAPI.request("/progress");
+    const email=localStorage.getItem("funWorldCurrentUser");
+    if(email)Object.entries(remote.progress||{}).forEach(([key,value])=>localStorage.setItem(`${key}:${email}`,typeof value==="string"?value:JSON.stringify(value)));
+    const restoredAnswers=savedAnswers();
+    for(const row of (remote.answers||[])){
+      const key=answerRecordKey(row.activity,row.level,row.question_index);questionAnswerRecords[key]={activity:row.activity,level:row.level,questionIndex:row.question_index,correct:!!row.correct,attempts:row.attempts,answerText:row.answerText,pointsEarned:row.pointsEarned};
+      if(row.correct){const levelKey=`${row.activity}:${row.level}`;restoredAnswers[levelKey]=restoredAnswers[levelKey]||{};restoredAnswers[levelKey][row.question_index]=true;}
+    }
+    localStorage.setItem(scopedKey(answeredQuestionsKey),JSON.stringify(restoredAnswers));
+    for(const row of (remote.history||[])){const key=answerRecordKey(row.activity,row.level,row.question_index);(questionAnswerHistory[key]||=[]).push(row);}
+  }
+  catch {location.href="account.html";return;}
+  const controls=document.querySelector(".activity-controls");if(controls)controls.hidden=true;
+  const modeSetting=document.createElement("button");modeSetting.type="button";modeSetting.id="answer-mode-setting";modeSetting.className="answer-mode-setting";modeSetting.hidden=true;modeSetting.setAttribute("aria-label","Change voice answering on or off");
+  document.querySelector(".activity-top")?.append(modeSetting);
+  modeSetting.addEventListener("click",()=>{selectedAnswerMode=voiceMode?"tap":"voice";voiceMode=selectedAnswerMode==="voice";modeSetting.textContent=voiceMode?"🎤 Voice: ON":"🎤 Voice: OFF";modeSetting.setAttribute("aria-pressed",String(voiceMode));localStorage.setItem(answerModeStorageKey(),selectedAnswerMode);if(window.FunWorldAPI)window.FunWorldAPI.flushProgress().catch(()=>{});if(current&&!answered&&index<levelQuestions.length)showQuestion();});
+  const modePanel=document.createElement("section");modePanel.id="answer-mode-picker";modePanel.className="answer-mode-picker";modePanel.setAttribute("aria-labelledby","answer-mode-title");
+  const modeTitle=document.createElement("h2");modeTitle.id="answer-mode-title";modeTitle.textContent="Choose voice answering";
+  const modeButtons=document.createElement("div");modeButtons.className="answer-mode-buttons";
+  [["voice","🎤 Voice ON · speak or tap"],["tap","👆 Voice OFF · tap answers"]].forEach(([mode,label])=>{const button=document.createElement("button");button.type="button";button.className="answer-mode-button";button.textContent=label;button.addEventListener("click",()=>{selectedAnswerMode=mode;voiceMode=mode==="voice";localStorage.setItem(answerModeStorageKey(),mode);if(window.FunWorldAPI)window.FunWorldAPI.flushProgress().catch(()=>{});modePanel.hidden=true;modeSetting.hidden=false;modeSetting.textContent=voiceMode?"🎤 Voice: ON":"🎤 Voice: OFF";modeSetting.setAttribute("aria-pressed",String(voiceMode));["level-picker","level-stars","question","visual","hint","options","feedback"].forEach(id=>$(id).hidden=false);const controls=document.querySelector(".activity-controls");if(controls)controls.hidden=false;openActivity(document.body.dataset.gamePage);});modeButtons.append(button);});
+  modePanel.append(modeTitle,modeButtons);$("activity").prepend(modePanel);
+  const voiceStatus=document.createElement("p");voiceStatus.id="voice-status";voiceStatus.className="voice-status";voiceStatus.setAttribute("role","status");$("feedback").after(voiceStatus);
+  const feelingsNote=document.createElement("p");feelingsNote.className="teaching-note";feelingsNote.textContent="Feelings can be different for different people. Use pictures and everyday situations, and remember that no emotion is wrong.";feelingsNote.hidden=document.body.dataset.gamePage!=="feelings";$("hint").after(feelingsNote);
+  const readButton=$("speak-question");readButton.textContent="🔊 Listen to question again";readButton.setAttribute("aria-label","Listen to the question again");
+  readButton.addEventListener("click",()=>{if(index>=levelQuestions.length)return;if(voiceMode)readQuestionAndListen(questionVoiceToken,true);else speak(levelQuestions[index].q);});
+  const progress=remote.progress||{};const storedMode=progress.funWorldAnswerMode;
+  if(storedMode==="voice"||storedMode==="tap")selectedAnswerMode=storedMode;
+  if(!selectedAnswerMode){const localMode=localStorage.getItem(answerModeStorageKey());if(localMode==="voice"||localMode==="tap")selectedAnswerMode=localMode;}
+  if(!selectedAnswerMode){const email=localStorage.getItem("funWorldCurrentUser");const old=localStorage.getItem(email?`funWorldVoiceMode:${email}`:"funWorldVoiceMode");if(old==="on")selectedAnswerMode="voice";}
+  if(selectedAnswerMode){voiceMode=selectedAnswerMode==="voice";modePanel.hidden=true;modeSetting.hidden=false;modeSetting.textContent=voiceMode?"🎤 Voice: ON":"🎤 Voice: OFF";modeSetting.setAttribute("aria-pressed",String(voiceMode));if(controls)controls.hidden=false;openActivity(document.body.dataset.gamePage);}
+  else {modePanel.hidden=false;if(controls)controls.hidden=true;["level-picker","level-stars","question","visual","hint","options","feedback"].forEach(id=>$(id).hidden=true);}  if (document.body.dataset.gamePage === "animal") {
     const parade = document.createElement("div"); parade.className = "animal-parade"; parade.setAttribute("aria-hidden", "true");
     ["🐘", "🐒", "🐇", "🦋", "🦒", "🐸"].forEach((animal, i) => {
       const pal = document.createElement("span");
@@ -841,9 +975,6 @@ document.addEventListener("DOMContentLoaded", () => {
     document.body.append(parade);
   }
   updateStars();
-  openActivity(document.body.dataset.gamePage);
-  $("next").addEventListener("click", nextQuestion);
-  $("speak-question").addEventListener("click", () => { if (current) speak(`${$("question").textContent}. ${[...$("options").querySelectorAll("button")].map(button => button.textContent).join(". ")}`); });
   $("collect-coin").addEventListener("click", () => { coins++; drawBasket(); $("shop-feedback").textContent = `You collected a coin! You have ${coins} coins.`; });
   $("buy-fruit").addEventListener("click", buyFruit);
 });

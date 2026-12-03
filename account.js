@@ -1,110 +1,46 @@
 "use strict";
-
-const USER_PREFIX = "funWorldUser:";
-const SESSION_KEY = "funWorldCurrentUser";
-const GAME_NAMES = { animal: "Animal Friends", fruit: "Fruit Shop", shapes: "Shapes & Colors", feelings: "Feelings & Friendship", routine: "Daily Routine", safety: "Traffic Safety", kindness: "Kindness Corner" };
+const GAME_NAMES = { alphabet:"Alphabet Learning", animal:"Animal Friends", fruit:"Fruit Shop", shapes:"Shapes & Colors", feelings:"Feelings & Friendship", routine:"Daily Routine", safety:"Traffic Safety", kindness:"Kindness Corner" };
 const $ = id => document.getElementById(id);
-const normalizeEmail = value => value.trim().toLowerCase();
-const userKey = email => USER_PREFIX + normalizeEmail(email);
-function readUser(email) { try { return JSON.parse(localStorage.getItem(userKey(email)) || "null"); } catch { return null; } }
-function currentUser() { try { const email = localStorage.getItem(SESSION_KEY); return email ? readUser(email) : null; } catch { return null; } }
-function saveUser(user) { localStorage.setItem(userKey(user.email), JSON.stringify(user)); }
-function setMessage(node, message, error = false) { if (!node) return; node.textContent = message; node.classList.toggle("error", error); }
-function getScoped(key, fallback = "0") { const email = localStorage.getItem(SESSION_KEY); return localStorage.getItem(email ? `${key}:${email}` : key) || fallback; }
-function getLevelData() { try { return JSON.parse(getScoped("funWorldLevelStars", "{}")); } catch { return {}; } }
-async function hashPassword(password, salt) {
-  if (!crypto?.subtle) throw new Error("Password setup needs a modern browser. Please try again in Chrome, Edge, or Safari.");
-  const encoder = new TextEncoder();
-  const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: encoder.encode(salt), iterations: 150000, hash: "SHA-256" }, material, 256);
-  return [...new Uint8Array(bits)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+const api = window.FunWorldAPI;
+const sessionKey = "funWorldCurrentUser";
+const message = (node, text, error=false) => { if(node) { node.textContent=text; node.classList.toggle("error",error); } };
+function scoped(key,email=localStorage.getItem(sessionKey)) { return email ? `${key}:${email}` : key; }
+async function legacyLogin(email,password){try{const old=JSON.parse(localStorage.getItem(`funWorldUser:${email}`)||"null");if(!old?.salt||!old?.passwordHash||!crypto?.subtle)return null;const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(old.salt),iterations:150000,hash:"SHA-256"},material,256);const hash=[...new Uint8Array(bits)].map(byte=>byte.toString(16).padStart(2,"0")).join("");if(hash!==old.passwordHash)return null;return old;}catch{return null;}}
+async function restoreProgress(email) {
+  const saved = await api.request("/progress");
+  const data = saved.progress || {};
+  const existing = ["funWorldStars","funWorldLevelStars","funWorldUnlockedLevels","funWorldCurrentLevels","funWorldAnsweredQuestions","funWorldCompletedLevels","funWorldLastCompletedLevels","funWorldAchievements","funWorldAnswerMode"].some(key => data[key] !== undefined);
+  if (!existing) {
+    const legacy={};
+    ["funWorldStars","funWorldLevelStars","funWorldUnlockedLevels","funWorldCurrentLevels","funWorldAnsweredQuestions","funWorldCompletedLevels","funWorldLastCompletedLevels","funWorldAchievements","funWorldAnswerMode"].forEach(key=>{const raw=localStorage.getItem(scoped(key,email));if(raw!==null){try{legacy[key]=JSON.parse(raw);}catch{legacy[key]=raw;}}});
+    if(Object.keys(legacy).length) { await api.request("/progress",{method:"PUT",body:JSON.stringify({progress:legacy})}); Object.assign(data,legacy); }
+  }
+  Object.entries(data).forEach(([key,value])=>localStorage.setItem(scoped(key,email),typeof value==="string"?value:JSON.stringify(value)));
+  return saved.answers || [];
 }
-function makeSalt() { return [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, "0")).join(""); }
-
+function requireLogin() { if(!localStorage.getItem(api.tokenKey)) { location.href="account.html"; return false; } return true; }
 function initAccountForm() {
-  const form = $("account-form"); if (!form) return;
-  let mode = location.hash === "#register" ? "register" : "login";
-  const setMode = next => {
-    mode = next;
-    const registering = mode === "register";
-    $("register-tab").classList.toggle("active", registering);
-    $("login-tab").classList.toggle("active", !registering);
-    $("name-wrap").hidden = !registering; $("confirm-wrap").hidden = !registering;
-    $("student-name").required = registering; $("confirm-password").required = registering;
-    $("password").autocomplete = registering ? "new-password" : "current-password";
-    $("form-title").textContent = registering ? "Create your account" : "Welcome back!";
-    $("form-help").textContent = registering ? "A grown-up can help you set this up." : "Log in to see your stars and adventures.";
-    $("submit-button").innerHTML = registering ? "Create account <span aria-hidden=\"true\">→</span>" : "Log in <span aria-hidden=\"true\">→</span>";
-    setMessage($("form-message"), "");
-  };
-  $("login-tab").addEventListener("click", () => setMode("login"));
-  $("register-tab").addEventListener("click", () => setMode("register"));
-  form.addEventListener("submit", async event => {
-    event.preventDefault(); setMessage($("form-message"), "");
-    const email = normalizeEmail($("email").value), password = $("password").value;
-    try {
-      if (mode === "register") {
-        if (password !== $("confirm-password").value) return setMessage($("form-message"), "Those passwords don’t match yet. Try again!", true);
-        if (readUser(email)) return setMessage($("form-message"), "There’s already an account with that email. Try logging in.", true);
-        const salt = makeSalt();
-        saveUser({ email, name: $("student-name").value.trim(), salt, passwordHash: await hashPassword(password, salt), createdAt: Date.now() });
-      } else {
-        const user = readUser(email);
-        if (!user || await hashPassword(password, user.salt) !== user.passwordHash) return setMessage($("form-message"), "That email and password don’t match. Try again.", true);
-      }
-      localStorage.setItem(SESSION_KEY, email);
-      location.href = "dashboard.html";
-    } catch (error) { setMessage($("form-message"), error.message || "We couldn’t save your account on this device.", true); }
-  });
-  setMode(mode);
+  const form=$("account-form"); if(!form)return;
+  let mode=location.hash==="#register"?"register":"login";
+  const setMode=next=>{mode=next;const registering=mode==="register";$("register-tab").classList.toggle("active",registering);$("login-tab").classList.toggle("active",!registering);$("name-wrap").hidden=!registering;$("confirm-wrap").hidden=!registering;$("student-name").required=registering;$("confirm-password").required=registering;$("form-title").textContent=registering?"Create your account":"Welcome back!";$("form-help").textContent=registering?"A grown-up can help you set this up.":"Log in to see your stars and adventures.";$("submit-button").textContent=registering?"Create account →":"Log in →";message($("form-message"),"");};
+  $("login-tab").addEventListener("click",()=>setMode("login"));$("register-tab").addEventListener("click",()=>setMode("register"));
+  form.addEventListener("submit",async event=>{event.preventDefault();const email=$("email").value.trim().toLowerCase(),password=$("password").value;const button=$("submit-button");button.disabled=true;message($("form-message"),"Saving your account…");
+    try { if(mode==="register"&&password!==$("confirm-password").value) throw new Error("Those passwords do not match yet. Try again!");
+      let result;try{result=await api.request(mode==="register"?"/register":"/login",{method:"POST",body:JSON.stringify({email,password,...(mode==="register"?{name:$("student-name").value.trim()}: {})})});}catch(error){if(mode!=="login"||!error.message.includes("do not match"))throw error;const old=await legacyLogin(email,password);if(!old)throw error;result=await api.request("/register",{method:"POST",body:JSON.stringify({email,password,name:old.name||"Fun World learner"})});}
+      localStorage.setItem(api.tokenKey,result.token);localStorage.setItem(sessionKey,email);const student=await api.request("/me");localStorage.setItem("funWorldStudentName",student.name);await restoreProgress(email);location.href="dashboard.html";
+    }catch(error){message($("form-message"),error.message,true);}finally{button.disabled=false;}
+  });setMode(mode);
 }
-
-function initResetForm() {
-  const form = $("reset-form"); if (!form) return;
-  form.addEventListener("submit", async event => {
-    event.preventDefault(); setMessage($("reset-message"), "");
-    const email = normalizeEmail($("reset-email").value), first = $("new-password").value;
-    if (first !== $("new-password-confirm").value) return setMessage($("reset-message"), "Those passwords don’t match yet. Try again!", true);
-    const user = readUser(email);
-    if (!user) return setMessage($("reset-message"), "We couldn’t find that account on this device. Check the email or create an account.", true);
-    try {
-      user.salt = makeSalt(); user.passwordHash = await hashPassword(first, user.salt); saveUser(user);
-      setMessage($("reset-message"), "Password updated! You can log in now."); form.reset();
-    } catch (error) { setMessage($("reset-message"), error.message || "We couldn’t update your password.", true); }
-  });
+function initResetForm(){const form=$("reset-form");if(form)form.addEventListener("submit",event=>{event.preventDefault();message($("reset-message"),"For account safety, ask your teacher or the Fun World administrator to reset this account.",true);});}
+async function initDashboard(){if(!$("dashboard-stars"))return;if(!requireLogin())return;
+  try {const [student,snapshot]=await Promise.all([api.request("/me"),api.request("/progress")]);const p=snapshot.progress||{};const stars=Number(p.funWorldStars)||0;const levels=p.funWorldUnlockedLevels||{};const current=p.funWorldCurrentLevels||{};const starData=p.funWorldLevelStars||{};$("hello-name").textContent=`Hi, ${student.name||"superstar"}!`;$("dashboard-stars").textContent=stars;
+    const done=p.funWorldCompletedLevels||{};const completed=Object.keys(GAME_NAMES).reduce((sum,key)=>sum+(Array.isArray(done[key])?done[key].length:(Number(levels[key])||0)),0);const total=Object.keys(GAME_NAMES).length*10;const remaining=Math.max(0,total-completed);const percentage=Math.round(completed/total*100);const dbAnswers=snapshot.answers||[];const questionsAnswered=dbAnswers.length;const correctAnswers=dbAnswers.filter(row=>!!row.correct).length;const completedTopics=Object.keys(GAME_NAMES).filter(key=>Array.isArray(done[key])?done[key].length>=10:(Number(levels[key])||0)>=10).length;
+    const metrics=$("dashboard-metrics");if(metrics){metrics.innerHTML=`<div class="dashboard-metric"><strong>${stars}</strong><span>Total points</span></div><div class="dashboard-metric"><strong>${completedTopics}</strong><span>Topics completed</span></div><div class="dashboard-metric"><strong>${completed}</strong><span>Levels completed</span></div><div class="dashboard-metric"><strong>${questionsAnswered}</strong><span>Questions answered</span></div><div class="dashboard-metric"><strong>${correctAnswers}</strong><span>Correct answers</span></div><div class="dashboard-metric"><strong>${percentage}%</strong><span>Overall progress</span></div><div class="dashboard-metric"><strong>${remaining}</strong><span>Levels to go</span></div>`;const bar=document.createElement("div");bar.className="overall-progress";bar.setAttribute("role","progressbar");bar.setAttribute("aria-valuenow",String(percentage));bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax","100");bar.innerHTML=`<span style="width:${percentage}%"></span>`;metrics.append(bar);}
+    const list=$("progress-list");list.replaceChildren();Object.entries(GAME_NAMES).forEach(([key,name])=>{const unlocked=Math.max(0,Number(levels[key])||0);const doneCount=Array.isArray(done[key])?done[key].length:Math.max(0,Number(levels[key])||0);const currentIndex=Number.isInteger(Number(current[key]))?Math.min(unlocked,Number(current[key])):unlocked;const at=Math.min(10,currentIndex+1);const earned=Object.entries(starData).filter(([k])=>k.startsWith(`${key}:`)).reduce((n,[,v])=>n+(Number(v)||0),0);const row=document.createElement("div");row.className="progress-row";row.innerHTML=`<strong>${name}</strong><span>⭐ ${earned} · ${doneCount}/10 levels</span><small>Current: ${doneCount===10?"All finished 🎉":`Level ${at}`}</small>`;list.append(row);});
+    const badges=[];if(stars>=1)badges.push("⭐ First star");if(completed>=1)badges.push("🌱 First level");if(completed>=10)badges.push("🏆 Learning champion");if(percentage===100)badges.push("👑 Fun World explorer");localStorage.setItem(scoped("funWorldAchievements"),JSON.stringify(badges));const achievements=$("achievements");if(achievements)achievements.textContent=badges.length?badges.join("  "):"Your first badge is waiting!";
+    if(percentage===100){const msg=$("congratulations");if(msg)msg.hidden=false;}
+    $("logout-button").addEventListener("click",async()=>{try{await api.flushProgress();await api.request("/logout",{method:"POST"});}catch{}localStorage.removeItem(api.tokenKey);localStorage.removeItem(sessionKey);location.href="index.html";});
+  }catch(error){const list=$("progress-list");if(list)list.textContent=error.message;}
 }
-
-function requireUser() {
-  const user = currentUser();
-  if (!user) { location.href = "account.html"; return null; }
-  return user;
-}
-function initDashboard() {
-  if (!$("dashboard-stars")) return;
-  const user = requireUser(); if (!user) return;
-  $("hello-name").textContent = `Hi, ${user.name || "superstar"}!`;
-  $("dashboard-stars").textContent = Number(getScoped("funWorldStars", "0")) || 0;
-  const data = getLevelData(), list = $("progress-list");
-  Object.entries(GAME_NAMES).forEach(([key, name]) => {
-    const total = [0, 1, 2, 3, 4].reduce((sum, level) => sum + (Number(data[`${key}:${level}`]) || 0), 0);
-    const row = document.createElement("div"); row.className = "progress-row";
-    const title = document.createElement("strong"); title.textContent = name;
-    const stars = document.createElement("span"); stars.textContent = `⭐ ${total}`;
-    row.append(title, stars); list.append(row);
-  });
-  $("logout-button").addEventListener("click", () => { localStorage.removeItem(SESSION_KEY); location.href = "index.html"; });
-}
-function initProfile() {
-  const form = $("profile-form"); if (!form) return;
-  const user = requireUser(); if (!user) return;
-  $("profile-name").value = user.name || ""; $("profile-email").value = user.email;
-  form.addEventListener("submit", event => {
-    event.preventDefault(); user.name = $("profile-name").value.trim(); saveUser(user);
-    setMessage($("profile-message"), "Profile saved. Nice work!");
-  });
-  $("delete-account").addEventListener("click", () => {
-    if (!confirm("Delete your account and sign out from this device? Your saved stars will stay on this device.")) return;
-    localStorage.removeItem(userKey(user.email)); localStorage.removeItem(SESSION_KEY); location.href = "index.html";
-  });
-}
-document.addEventListener("DOMContentLoaded", () => { initAccountForm(); initResetForm(); initDashboard(); initProfile(); });
+async function initProfile(){const form=$("profile-form");if(!form)return;if(!requireLogin())return;try{const student=await api.request("/me");$("profile-name").value=student.name;$("profile-email").value=student.email;form.addEventListener("submit",async event=>{event.preventDefault();try{await api.request("/me",{method:"PATCH",body:JSON.stringify({name:$("profile-name").value.trim()})});localStorage.setItem("funWorldStudentName",$("profile-name").value.trim());message($("profile-message"),"Profile saved. Nice work!");}catch(error){message($("profile-message"),error.message,true);}});const del=$("delete-account");if(del)del.addEventListener("click",async()=>{if(!confirm("Delete your account and all saved learning progress? This cannot be undone."))return;try{await api.request("/me",{method:"DELETE"});for(const key of ["funWorldStars","funWorldLevelStars","funWorldUnlockedLevels","funWorldCurrentLevels","funWorldAnsweredQuestions","funWorldCompletedLevels","funWorldLastCompletedLevels","funWorldAchievements","funWorldAnswerMode"])localStorage.removeItem(scoped(key,student.email));localStorage.removeItem(api.tokenKey);localStorage.removeItem(sessionKey);location.href="index.html";}catch(error){message($("profile-message"),error.message,true);}});}catch(error){message($("profile-message"),error.message,true);}}
+document.addEventListener("DOMContentLoaded",()=>{initAccountForm();initResetForm();initDashboard();initProfile();});

@@ -6,7 +6,12 @@
   <meta name="theme-color" content="#ff75a0">
   <title>Fun World</title>
   <link rel="stylesheet" href="../style.css">
-</head>
+<link rel="manifest" href="/manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="/assets/icons/fun-world-192.png">
+  <script src="/pwa.js" defer></script></head>
 <body class="landing-page">
   <header class="hero landing-hero">
     <a class="account-entry" href="account.html">👤 Student login</a>
@@ -23,8 +28,9 @@
   <main class="landing-main">
     <section class="welcome-strip"><span class="strip-icon">🌈</span><div><h2>A little learning. A lot of fun!</h2><p>Pick an adventure, play at your own pace, and earn shiny stars.</p></div><span class="strip-icon">⭐</span></section>
     <a class="secondary-link" href="games.html">Meet all the games <span aria-hidden="true">→</span></a>
+    <button class="share-app-button" id="share-fun-world" type="button">Share Fun World with a friend</button>
+    <p class="share-status" id="share-status" role="status" aria-live="polite"></p>
   </main>
   <footer><p>🌟 Every great adventure begins with one playful step! 🌟</p><p class="footer-small">Made for curious little explorers.</p></footer>
 </body>
 </html>
-why its 
