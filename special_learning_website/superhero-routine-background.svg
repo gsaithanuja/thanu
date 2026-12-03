@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-label="A cheerful child superhero flies above a cartoon city with a You Can Do It message">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1685ed"/><stop offset=".6" stop-color="#91d6ff"/><stop offset="1" stop-color="#e3f6ff"/></linearGradient>
+ <linearGradient id="cape" x2=".8" y2="1"><stop stop-color="#ff586b"/><stop offset="1" stop-color="#b91f4b"/></linearGradient>
+ <linearGradient id="suit" x2="0" y2="1"><stop stop-color="#348bff"/><stop offset="1" stop-color="#1746bc"/></linearGradient>
+ <filter id="shadow" x="-.2" y="-.2" width="1.4" height="1.5"><feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#183a79" flood-opacity=".3"/></filter>
+ <radialGradient id="burst"><stop stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1200" height="700" fill="url(#sky)"/>
+<path d="M600 0 564 318 472 0 516 322 330 30 468 345 170 86 417 373 40 187 385 410 0 305 371 449 0 425 365 486 0 550 365 528 20 700 412 566 156 700 490 588 360 700 555 598 710 700 678 578 992 700 747 550 1200 618 767 500 1200 484 779 458 1200 352 775 416 1150 210 752 380 1035 83 717 349 875 20 663 330 675 0Z" fill="#d9f1ff" opacity=".76"/>
+<ellipse cx="600" cy="260" rx="400" ry="280" fill="url(#burst)"/>
+<g fill="#ffe468" stroke="#fff5be" stroke-width="4"><path d="m74 86 10 23 25 3-19 16 6 24-22-13-22 13 6-24-19-16 25-3z"/><path d="m654 48 8 18 20 2-15 13 4 20-17-11-17 11 4-20-15-13 20-2z"/><path d="m1100 202 8 18 20 2-15 13 4 20-17-11-17 11 4-20-15-13 20-2z"/><path d="m516 139 7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z"/></g>
+<!-- city at the bottom -->
+<g stroke="#ffffff55" stroke-width="3"><path fill="#5358b8" d="M0 430h78v270H0z"/><path fill="#626acb" d="M96 490h90v210H96z"/><path fill="#4d5bb4" d="M205 388h116v312H205z"/><path fill="#6871cf" d="M344 470h92v230h-92z"/><path fill="#4a5ab0" d="M467 420h108v280H467z"/><path fill="#5967c4" d="M640 465h105v235H640z"/><path fill="#4759ae" d="M780 390h112v310H780z"/><path fill="#6670cc" d="M930 452h104v248H930z"/><path fill="#4d5cb8" d="M1060 326h140v374h-140z"/></g>
+<g fill="#cceeff"><path d="M18 464h13v20H18zm30 0h13v20H48zm-30 38h13v20H18zm30 0h13v20H48zm-30 38h13v20H18zm30 0h13v20H48zm170-108h17v23h-17zm39 0h17v23h-17zm-39 46h17v23h-17zm39 0h17v23h-17zm-39 46h17v23h-17zm39 0h17v23h-17zm247-61h17v22h-17zm40 0h17v22h-17zm-40 44h17v22h-17zm40 0h17v22h-17zm295-63h17v23h-17zm42 0h17v23h-17zm-42 48h17v23h-17zm42 0h17v23h-17zm284-111h22v26h-22zm50 0h22v26h-22zm-50 54h22v26h-22zm50 0h22v26h-22z"/></g>
+<!-- bold comic message -->
+<g filter="url(#shadow)" transform="translate(740 55)"><path d="M163 0 204 28 258 8 272 55 326 63 306 109 343 143 300 171 311 221 257 222 229 264 185 236 140 263 115 218 61 219 72 168 28 139 63 103 44 56 99 49 112 5Z" fill="#ffe35c" stroke="#f6a82f" stroke-width="9"/><text x="184" y="102" text-anchor="middle" font-family="Trebuchet MS,Arial,sans-serif" font-size="52" font-weight="1000" fill="#c43f3d" stroke="#fff" stroke-width="3" paint-order="stroke">You Can</text><text x="184" y="165" text-anchor="middle" font-family="Trebuchet MS,Arial,sans-serif" font-size="52" font-weight="1000" fill="#274caf" stroke="#fff" stroke-width="3" paint-order="stroke">Do It!</text></g>
+<!-- flying young hero -->
+<g filter="url(#shadow)" transform="translate(80 90) rotate(-12 250 220)">
+ <path d="M244 175Q165 107 106 138Q147 206 70 280Q153 306 235 258Q283 226 311 190Z" fill="url(#cape)" stroke="#a42449" stroke-width="8"/>
+ <!-- legs -->
+ <path d="M204 335q-26 43-66 80l-22 54q24 20 49 1l52-54 44-39z" fill="url(#suit)" stroke="#173c98" stroke-width="8"/>
+ <path d="M276 340q6 52 49 83l44 26q24-3 23-27l-52-57-8-57z" fill="url(#suit)" stroke="#173c98" stroke-width="8"/>
+ <path d="M105 451q-37 16-42 45 31 19 68-7l24-20-22-29z" fill="#e43e3b" stroke="#9d2a36" stroke-width="7"/><path d="M347 435q37 1 67 26 8 26-22 27l-47-16-26-24z" fill="#e43e3b" stroke="#9d2a36" stroke-width="7"/>
+ <!-- body and arms -->
+ <path d="M173 198q48-41 112-10l51 83-35 104q-78 36-145-5l-20-93z" fill="url(#suit)" stroke="#1c3f9b" stroke-width="9"/>
+ <path d="M179 220 126 271 88 311q-20 23-43 1-13-18 8-39l49-60 39-22z" fill="url(#suit)" stroke="#173c98" stroke-width="8"/>
+ <path d="M315 221q38-44 68-85l37-30q22-10 34 12 8 18-12 35l-43 57-40 61z" fill="url(#suit)" stroke="#173c98" stroke-width="8"/>
+ <path d="M56 301q-29 0-31 25 10 25 38 21l18-18-12-24z" fill="#f4c49c" stroke="#c78769" stroke-width="6"/>
+ <path d="M411 92q-15-27 3-39 17-7 29 13l5-25q14-16 27-3 8 13 0 29l22-17q19-2 20 14-4 19-32 32l-38 17z" fill="#f4c49c" stroke="#c78769" stroke-width="6"/>
+ <!-- belt and star emblem -->
+ <path d="M146 344q82 25 163-3l-8 30q-75 28-148 0z" fill="#e9414b"/><rect x="218" y="351" width="32" height="21" rx="5" fill="#ffdc56"/>
+ <path d="m244 244 13 24 27 4-20 19 5 27-25-13-24 13 5-27-20-19 27-4z" fill="#ffdf4f" stroke="#fff6c7" stroke-width="5"/>
+ <!-- head, hair and mask -->
+ <ellipse cx="250" cy="165" rx="99" ry="103" fill="#f4c49c" stroke="#b97563" stroke-width="8"/>
+ <path d="M151 157Q132 76 207 52q78-39 135 10 26 23 13 74l-24-26q-32 16-63 1-45 17-85 3z" fill="#713e2c" stroke="#44281f" stroke-width="9"/>
+ <path d="M155 133q45-32 90-3 40-29 99 0l-11 45q-44-23-87 1-44-26-83-1z" fill="#1764dc" stroke="#11449d" stroke-width="8"/>
+ <ellipse cx="210" cy="151" rx="25" ry="31" fill="#fff"/><ellipse cx="288" cy="151" rx="25" ry="31" fill="#fff"/><circle cx="216" cy="158" r="13" fill="#26324a"/><circle cx="294" cy="158" r="13" fill="#26324a"/><circle cx="221" cy="153" r="5" fill="#fff"/><circle cx="299" cy="153" r="5" fill="#fff"/>
+ <path d="M226 198q30 28 58-2" fill="none" stroke="#732e37" stroke-width="9" stroke-linecap="round"/><path d="M240 215q17 12 31-1" fill="#fff"/>
+</g>
+<g fill="#71c15d" stroke="#438b47" stroke-width="5"><path d="M0 700q15-68 90-77-19 34-4 77zm78 0q38-86 107-82-33 37-29 82zm1022 0q-9-79 53-112-2 52 47 72v40zm-88 0q-5-67 45-99 4 43 35 62v37z"/></g>
+</svg>

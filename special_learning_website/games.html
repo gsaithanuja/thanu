@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ff75a0"><title>Choose Your Adventure | Anime Animal Adventure</title><link rel="stylesheet" href="../style.css"></head>
+<body class="library-page">
+  <header class="library-header"><a class="back-home" href="index.html">← Home</a><a class="account-entry library-account" href="account.html">👤 Student login</a><div class="hero-sparkle" aria-hidden="true">🌟 🐾 🌟</div><p class="eyebrow">Choose your next adventure</p><h1>Pick a game, superstar!</h1><p class="hero-copy">Which colorful world shall we explore today?</p><div class="library-stars">⭐ Your stars: <strong id="library-stars">0</strong></div></header>
+  <main class="library-main">
+    <section class="game-grid" aria-label="Games and learning adventures">
+      <a class="adventure-card fruit" href="play-fruit.html"><span class="card-icon">🍓</span><span class="card-title">Basic Mathematics</span><span class="card-desc">Practice counting, adding, and simple number skills.</span><span class="card-cta">Explore <span>→</span></span></a>
+      <a class="adventure-card alphabet" href="play-alphabet.html"><span class="card-icon">🔤</span><span class="card-title">Alphabet Learning</span><span class="card-desc">Learn letters, their order, and beginning sounds.</span><span class="card-cta">Explore <span>→</span></span></a>
+      <a class="adventure-card animal" href="play-animal.html"><span class="card-icon">🐱</span><span class="card-title">Anime Animal Friends</span><span class="card-desc">Meet cute creatures and discover their sounds.</span><span class="card-cta">Explore <span>→</span></span></a>
+      <a class="adventure-card shapes" href="play-shapes.html"><span class="card-icon">🎨</span><span class="card-title">Picture Recognition</span><span class="card-desc">Look at pictures and identify shapes, colors, and objects.</span><span class="card-cta">Explore <span>→</span></span></a>
+      <a class="adventure-card feelings" href="play-feelings.html"><span class="card-icon">😊</span><span class="card-title">Feelings &amp; Friendship</span><span class="card-desc">Explore feelings and kind choices.</span><span class="card-cta">Explore <span>→</span></span></a>
+      <a class="adventure-card routine" href="play-routine.html"><span class="card-icon">🦸</span><span class="card-title">Superhero Daily Routine</span><span class="card-desc">Build helpful habits with a hero buddy.</span><span class="card-cta">Explore <span>→</span></span></a>
+      <a class="adventure-card safety" href="play-safety.html"><span class="card-icon">🚦</span><span class="card-title">Traffic Signal Learning</span><span class="card-desc">Learn how to stay safe near roads.</span><span class="card-cta">Explore <span>→</span></span></a>
+      <a class="adventure-card friendship" href="play-kindness.html"><span class="card-icon">🫶</span><span class="card-title">Kindness Corner</span><span class="card-desc">Practice friendly words and caring actions.</span><span class="card-cta">Explore <span>→</span></span></a>
+    </section>
+    <p class="library-note">Every game has 10 levels filled with everyday situations. Earn stars as you learn! ⭐</p>
+  </main>
+  <footer><p>🐾 Your animal friends are cheering you on! 🐾</p></footer>
+  <script>try { const email=localStorage.getItem('funWorldCurrentUser'); document.getElementById('library-stars').textContent = localStorage.getItem(email ? `funWorldStars:${email}` : 'funWorldStars') || '0'; const link=document.querySelector('.library-account'); if(email){link.href='dashboard.html';link.textContent='👤 My dashboard';} } catch {}</script>
+</body></html>

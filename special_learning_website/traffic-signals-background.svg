@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-label="A friendly cartoon town with a traffic light, smiling car, road crossing and Follow Traffic Rules sign">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#71c8f7"/><stop offset=".7" stop-color="#d9f2ff"/><stop offset="1" stop-color="#eff8ff"/></linearGradient>
+ <linearGradient id="road" x2="0" y2="1"><stop stop-color="#727c8a"/><stop offset="1" stop-color="#454e5b"/></linearGradient>
+ <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#ffe8a1"/><stop offset="1" stop-color="#f2bd63"/></linearGradient>
+ <linearGradient id="car" x2="0" y2="1"><stop stop-color="#ff6254"/><stop offset="1" stop-color="#db332d"/></linearGradient>
+ <filter id="shadow" x="-.2" y="-.2" width="1.4" height="1.5"><feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#334866" flood-opacity=".22"/></filter>
+ <g id="cloud" fill="#fff"><ellipse cx="0" cy="18" rx="58" ry="24"/><circle cx="-30" cy="5" r="25"/><circle cx="0" cy="-7" r="34"/><circle cx="34" cy="7" r="25"/></g>
+ <g id="tree"><rect x="-8" y="35" width="16" height="75" rx="7" fill="#956238"/><circle cx="0" cy="15" r="38" fill="#66bd62"/><circle cx="-26" cy="28" r="26" fill="#7bd46f"/><circle cx="25" cy="30" r="27" fill="#56ad5d"/></g>
+</defs>
+<rect width="1200" height="700" fill="url(#sky)"/>
+<g opacity=".9"><use href="#cloud" x="125" y="91"/><use href="#cloud" x="712" y="71"/><use href="#cloud" x="1035" y="130"/></g>
+<!-- pastel town skyline -->
+<g opacity=".94" stroke="#ffffff80" stroke-width="3">
+ <path fill="#a99de9" d="M160 365V263h84v102z"/><path fill="#ffc770" d="M245 365V228h92v137z"/><path fill="#8cb8eb" d="M343 365V195h72v170z"/><path fill="#a5b3e9" d="M423 365V275h90v90z"/><path fill="#9f9de5" d="M510 365V237h94v128z"/><path fill="#f6b579" d="M603 365V208h94v157z"/><path fill="#9fb7ef" d="M705 365V250h78v115z"/><path fill="#f4c465" d="M804 365V165h93v200z"/><path fill="#ab8ee5" d="M901 365V212h90v153z"/><path fill="#f2b267" d="M993 365V127h105v238z"/>
+ <g fill="#fff3a8" stroke="none"><path d="M177 285h14v17h-14zm36 0h14v17h-14zm-36 35h14v17h-14zm36 0h14v17h-14zm54-67h16v19h-16zm38 0h16v19h-16zm-38 41h16v19h-16zm38 0h16v19h-16zm85-81h14v20h-14zm31 0h14v20h-14zm-31 43h14v20h-14zm31 0h14v20h-14zm87 41h17v19h-17zm39 0h17v19h-17zm-39 38h17v19h-17zm39 0h17v19h-17zm72-110h17v19h-17zm39 0h17v19h-17zm-39 41h17v19h-17zm39 0h17v19h-17zm102 57h16v17h-16zm35 0h16v17h-16zm-35 33h16v17h-16zm117-163h18v22h-18zm44 0h18v22h-18zm-44 46h18v22h-18zm44 0h18v22h-18zm99-115h19v24h-19zm48 0h19v24h-19zm-48 48h19v24h-19zm48 0h19v24h-19z"/></g>
+</g>
+<!-- green park and trees -->
+<path d="M0 355Q190 317 365 362T700 350T1200 355V460H0Z" fill="#85d474"/>
+<g><use href="#tree" x="54" y="274"/><use href="#tree" x="1147" y="264"/><use href="#tree" x="1030" y="320"/><use href="#tree" x="383" y="318"/></g>
+<!-- curved road -->
+<path d="M0 436Q188 396 356 421T665 454Q770 465 830 524Q878 568 944 700H0Z" fill="url(#road)"/>
+<path d="M0 436Q188 396 356 421T665 454Q770 465 830 524" fill="none" stroke="#fff4c8" stroke-width="8" stroke-dasharray="30 24"/>
+<g fill="#fffdf3" opacity=".96" transform="skewX(-19)"><path d="M135 575h54v125h-54z"/><path d="M232 575h54v125h-54z"/><path d="M329 575h54v125h-54z"/><path d="M426 575h54v125h-54z"/><path d="M523 575h54v125h-54z"/><path d="M620 575h54v125h-54z"/></g>
+<!-- left traffic signal -->
+<g filter="url(#shadow)" transform="translate(78 90)"><rect x="28" y="192" width="20" height="265" rx="9" fill="#414753"/><rect x="0" y="0" width="102" height="235" rx="28" fill="#252d3b" stroke="#121722" stroke-width="8"/><rect x="12" y="12" width="78" height="211" rx="22" fill="#343d4d"/><circle cx="51" cy="53" r="29" fill="#ff5143" stroke="#9d322c" stroke-width="5"/><circle cx="51" cy="119" r="29" fill="#ffc53d" stroke="#a67b21" stroke-width="5"/><circle cx="51" cy="184" r="29" fill="#62d64e" stroke="#367e3b" stroke-width="5"/><path d="M27 39q20-23 41-2" fill="none" stroke="#ffffff90" stroke-width="7" stroke-linecap="round"/></g>
+<!-- smiling red cartoon car -->
+<g filter="url(#shadow)" transform="translate(185 344)"><path d="M18 80Q30 32 82 27h108q37 4 58 48l24 13q17 9 19 31l-4 45H4v-47q0-25 14-37z" fill="url(#car)" stroke="#8d2d2a" stroke-width="7"/><path d="M83 39h66v48H59q7-29 24-48zm79 0h25q27 4 42 48h-67z" fill="#bcecff" stroke="#633d52" stroke-width="6"/><path d="M87 49l20 1m65 0 17 2" stroke="#fff" stroke-width="7" opacity=".8"/><ellipse cx="125" cy="91" rx="12" ry="15" fill="#fff"/><ellipse cx="198" cy="91" rx="12" ry="15" fill="#fff"/><circle cx="129" cy="96" r="6" fill="#273246"/><circle cx="202" cy="96" r="6" fill="#273246"/><path d="M142 112q24 23 49 0" fill="none" stroke="#652d35" stroke-width="7" stroke-linecap="round"/><circle cx="30" cy="118" r="13" fill="#fff2a5"/><circle cx="273" cy="118" r="13" fill="#fff2a5"/><circle cx="65" cy="171" r="25" fill="#283342"/><circle cx="65" cy="171" r="12" fill="#dce7ed"/><circle cx="219" cy="171" r="25" fill="#283342"/><circle cx="219" cy="171" r="12" fill="#dce7ed"/></g>
+<!-- wooden rule sign -->
+<g filter="url(#shadow)" transform="translate(858 270)"><path d="M37 185v150m224-150v150" stroke="#9a6130" stroke-width="22" stroke-linecap="round"/><rect x="0" y="0" width="300" height="210" rx="28" fill="url(#wood)" stroke="#b97631" stroke-width="10"/><rect x="14" y="14" width="272" height="182" rx="20" fill="none" stroke="#fff2c4" stroke-width="5"/><circle cx="25" cy="27" r="5" fill="#b97631"/><circle cx="275" cy="27" r="5" fill="#b97631"/><circle cx="25" cy="182" r="5" fill="#b97631"/><circle cx="275" cy="182" r="5" fill="#b97631"/><text x="150" y="75" text-anchor="middle" font-family="Trebuchet MS,Arial,sans-serif" font-size="36" font-weight="800" fill="#263449">Follow</text><text x="150" y="120" text-anchor="middle" font-family="Trebuchet MS,Arial,sans-serif" font-size="36" font-weight="800" fill="#263449">Traffic</text><text x="150" y="165" text-anchor="middle" font-family="Trebuchet MS,Arial,sans-serif" font-size="36" font-weight="800" fill="#263449">Rules <tspan fill="#ed6f8b">♥</tspan></text></g>
+<!-- flowers and roadside cones -->
+<g stroke="#4c9b52" stroke-width="6" stroke-linecap="round"><path d="M760 472v40m58-43v42m369-43v44"/></g>
+<g fill="#ff8dba" stroke="#fff" stroke-width="3"><circle cx="760" cy="466" r="10"/><circle cx="748" cy="474" r="9"/><circle cx="772" cy="474" r="9"/><circle cx="818" cy="464" r="10"/><circle cx="806" cy="472" r="9"/><circle cx="830" cy="472" r="9"/></g><circle cx="760" cy="474" r="6" fill="#ffe77c"/><circle cx="818" cy="472" r="6" fill="#ffe77c"/>
+<g transform="translate(1078 457)"><path d="M35 0 69 96H0Z" fill="#ff8a4f" stroke="#fff" stroke-width="7"/><path d="m25 31 22 0m-36 35h48" stroke="#fff6db" stroke-width="11"/></g>
+</svg>
