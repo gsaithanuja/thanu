@@ -1,18 +1,23 @@
-# Hosting Fun World
+# Share Fun World at no hosting cost
 
-This project is prepared to deploy as a Node.js web service on Render. The Render Blueprint is in `render.yaml`.
+This setup uses the existing Node.js server and SQLite database on your computer, then gives it a temporary HTTPS link through a Cloudflare Quick Tunnel. The app and student database stay on your computer; the database is not copied to a hosting provider.
 
-## Important data note
+## One-time setup
 
-The current local SQLite file in `data/` is intentionally ignored by Git. The hosted app will start with a new, empty database on its persistent disk. Existing student accounts and progress are not copied. This prevents local student data from being uploaded with the source. Migrate that database only through a separately approved, secure transfer.
+1. Install `cloudflared` for Windows from Cloudflare's official [downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/). Add it to PATH, or run the command from the folder containing `cloudflared.exe`.
+2. Keep the computer connected to the internet while friends use the app.
 
-## Deploy
+## Start sharing
 
-1. Push the project source and `render.yaml` to a private GitHub repository. Do not force-add or upload the `data/` folder, `.env` files, or credentials.
-2. In the Render dashboard, create a Blueprint from that repository and review the service and disk before applying it.
-3. The service uses Node.js, runs `npm start`, serves the `PORT` supplied by Render, and mounts a 1 GB persistent disk at `data/` so SQLite survives restarts and deployments.
-4. Keep one service instance for this SQLite setup. Render disks attach to a single instance; do not scale this service horizontally.
-5. After deployment, open the HTTPS service URL and test registration, login, progress saving after restart, voice/tap answering, and PWA installation.
-6. Share the HTTPS URL with students and friends. They can open it in a browser and install Fun World from the browser menu.
+1. In VS Code, open a terminal in this project and run `npm start`. Leave it running.
+2. Open a second terminal in the project and run `npm run share`. If `cloudflared.exe` is not on PATH, run `cloudflared tunnel --url http://localhost:3000` from its folder instead.
+3. Copy the `https://…trycloudflare.com` address printed by the tunnel and send it to your friends.
+4. To stop sharing, press `Ctrl+C` in the tunnel terminal. The app server can then be stopped with `Ctrl+C` in its terminal.
 
-Render requires a paid web service to attach a persistent disk. Check the current plan and storage prices in the Render dashboard before applying the Blueprint. A free instance without persistent storage can lose the learning database when it restarts or redeploys.
+## Limits of the free link
+
+- The computer and both terminal processes must remain running and online.
+- The temporary link changes whenever a new tunnel starts. Quick Tunnels have no uptime guarantee.
+- Anyone who gets the link can reach the site. Students still need their Fun World account to access saved progress.
+- This keeps the existing SQLite file local, so accounts and progress remain in that local database. Friends all use that same server and database while the tunnel is running.
+- This is for demos and sharing, not always-on production hosting.

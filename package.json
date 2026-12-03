@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.mjs" },
+  "scripts": {
+    "start": "node server.mjs",
+    "share": "cloudflared tunnel --url http://localhost:3000"
+  },
   "engines": { "node": ">=22.5.0" }
 }
